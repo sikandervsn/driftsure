@@ -1,0 +1,53 @@
+name: 'SCARP night watch'
+description: 'Runs your AI test every night and tells you when the answers are really worse: since when, and at which questions. Quiet when it was only chance.'
+branding:
+  icon: 'moon'
+  color: 'blue'
+
+inputs:
+  command:
+    description: 'Your own test, for example: npx promptfoo@latest eval -o results.json. Leave it out if the test runs in a step before'
+  results:
+    description: 'The file the test writes its results to. promptfoo (JSON), JUnit XML (pytest, DeepEval), CSV and JSON lines are recognised'
+    required: true
+  again:
+    description: 'How often a question is asked again when it fails although it is usually right. 0 switches this off, then real problems are noticed later'
+    default: '3'
+  again-command:
+    description: 'Only for other tools than promptfoo: the command that asks the failed questions again, for example: pytest --lf --lfnf=none --junitxml=results.xml'
+  name:
+    description: 'What is tested. Two tests in one repository need two names'
+    default: 'AI test'
+  ticket:
+    description: 'Open a ticket when the answers are really worse, or the cost explodes. One for each problem, closed by itself when it is over'
+    default: 'true'
+  fail-on-alert:
+    description: 'Make the job red in the night in which the answers became worse. GitHub then sends a mail'
+    default: 'true'
+  branch:
+    description: 'The branch with the history. It is created by itself'
+    default: 'night-watch'
+  history-file:
+    description: 'Keep the history in this file instead of a branch. You have to store it yourself'
+  github-token:
+    description: 'Writes the history and the tickets. The usual token of the job is enough'
+    default: ${{ github.token }}
+
+  service:
+    description: 'Another address of the service that judges, for tests'
+
+outputs:
+  worse:
+    description: 'true as long as the answers are worse than usual'
+  news:
+    description: 'true only in the night in which something changed'
+  right:
+    description: 'How many answers were right'
+  expected:
+    description: 'What is usual, for example: 90 to 98'
+  since:
+    description: 'The first bad night, for example: 2026-12-17'
+
+runs:
+  using: 'node24'
+  main: 'night/main.js'
