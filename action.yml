@@ -1,0 +1,51 @@
+name: 'SCARP: is this pull request slower?'
+description: 'Builds the version before the pull request too, and measures both in turns on the same computer. No server, no account, no history.'
+branding:
+  icon: 'activity'
+  color: 'orange'
+
+inputs:
+  tool:
+    description: 'The program that measures: cargo, go, benchmarkjs, pytest, googlecpp, catch2, julia, jmh, benchmarkdotnet, customSmallerIsBetter or customBiggerIsBetter'
+    required: true
+  command:
+    description: 'What has to be run to measure once. Keep it short, it is run at least 22 times'
+    required: true
+  build:
+    description: 'What has to be run once in each of the two folders before measuring, for example npm ci && npm run build'
+  pairs:
+    description: 'How many times each version is measured. Twice as many when something looks different'
+    default: '10'
+  output-file-path:
+    description: 'The file with the results, if the command writes a file instead of printing them'
+  smallest-change:
+    description: 'Smaller changes are not reported'
+    default: '3%'
+  name:
+    description: 'Name of this group of speed tests'
+    default: 'Benchmark'
+  github-token:
+    description: 'Only needed for comments, usually secrets.GITHUB_TOKEN'
+  comment-on-alert:
+    description: 'Write a comment when something is slower'
+    default: 'false'
+  comment-always:
+    description: 'Write a comment after every run'
+    default: 'false'
+  fail-on-alert:
+    description: 'Let the job fail when something is slower'
+    default: 'false'
+  go-force-package-suffix:
+    description: 'Go: always add the package to the name'
+    default: 'false'
+
+outputs:
+  slower:
+    description: 'How many speed tests are slower'
+  faster:
+    description: 'How many speed tests are faster'
+
+
+runs:
+  using: 'node24'
+  main: 'main.js'
