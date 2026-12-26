@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pass } from './own.js';
 
 export class File {
   constructor(name) { this.name = path.resolve(name); this.script = false; }
@@ -24,10 +25,7 @@ export class Branch {
     this.apart = !inside;                                                                // work in a copy of our own
     this.dir = inside ? home : path.join(this.own, 'copy.git');
     this.env = { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_AUTHOR_NAME: BOT[0], GIT_AUTHOR_EMAIL: BOT[1], GIT_COMMITTER_NAME: BOT[0], GIT_COMMITTER_EMAIL: BOT[1] };
-    if (token) {                                                                         // first forget the one that actions/checkout stored: GitHub refuses two at once
-      const key = `http.${new URL(url).origin}/.extraheader`;
-      Object.assign(this.env, { GIT_CONFIG_COUNT: '2', GIT_CONFIG_KEY_0: key, GIT_CONFIG_VALUE_0: '', GIT_CONFIG_KEY_1: key, GIT_CONFIG_VALUE_1: `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${token}`).toString('base64')}` });
-    }
+    if (token) Object.assign(this.env, pass(url, token));
     if (this.apart) this.git(['init', '--quiet', '--bare', this.dir], { dir: this.own });
   }
 

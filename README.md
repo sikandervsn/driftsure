@@ -26,7 +26,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: sikandervsn/driftsure@v1
+        with: { persist-credentials: false }     # the key stays out of reach of your programs
+      - uses: sikandervsn/driftsure@v1.4.0
         with:
           tool: pytest
           build: python -m venv .venv && .venv/bin/pip install -q -e . pytest-benchmark
@@ -38,7 +39,9 @@ jobs:
 
 `build` runs once in each of the two folders, `command` at least 22 times in all, so keep it short: many short rounds are better than a few long ones. Works with `cargo` (Criterion with `--output-format bencher`), `go`, `pytest`, `googlecpp`, `catch2`, `benchmarkjs`, `julia`, `jmh`, `benchmarkdotnet`, and anything that prints `[{"name": "Load time", "unit": "ms", "value": 125}]` (`customSmallerIsBetter`, `customBiggerIsBetter`).
 
-Settings: `pairs` (10), `smallest-change` (3%), `fail-on-alert`, `comment-always`, `name`. Outputs: `slower`, `faster`.
+Settings: `pairs` (10), `smallest-change` (3%), `fail-on-alert`, `comment-always`, `name`. Outputs: `slower`, `faster`, `tests-changed`.
+
+`@v1.4.0` is one fixed version. Safer still is its full commit number, see [SECURITY.md](SECURITY.md). Use `pull_request`, never `pull_request_target`: the check runs the code of the pull request.
 
 ## Tested
 
@@ -50,14 +53,16 @@ On GitHub's shared computers, 25 December 2026:
 | Nothing changed, 18 Python speed tests of [coodie](https://github.com/scylladb/coodie) | 20 | no false alarm in 360 verdicts, but 196 of them were "too noisy to say" | about 9 min |
 | One speed test really about 17% slower, small project | 10 | found in 9, "too noisy to say" in 1 | 25 s |
 
+We also tried 28,000 made-up pull requests without a change and with seven kinds of noise, also very ugly ones: 1 false alarm. [How the rule works](https://driftsure.pages.dev/results#rules)
+
 So it rarely cries wolf, but it does not see everything: with very jumpy speed tests it often cannot decide.
 
 ## Limits
 
-* It answers "is this pull request slower than the version before it?", not "since when did we become slower?". Many small steps of 2% each stay below its limit.
+* It answers "is this pull request slower than the version before it?", not "since when did we become slower?". Many small steps of 2% each stay below its limit. The [speed watch](watch) looks for those.
 * It takes twenty times one round, plus one more build. For speed tests that need minutes it is too slow.
 * If the version before cannot be built or measured, it says so and the job goes on.
-* The new and the old version each run their own speed tests. If a pull request changes the speed test itself, the comparison means little.
+* The new and the old version each run their own speed tests. If a pull request changes the speed test itself, the comparison means little. The report then says so and names the changed files and missing speed tests. It recognises them by name, by your `command` and by usual ways to write speed tests, so it can overlook one.
 
 ## The other add-ons
 

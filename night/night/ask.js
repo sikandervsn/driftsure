@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { own } from '../own.js';
 import { cells } from './book.js';
 import { NAME } from './name.js';
 import { failures, read } from './read.js';
@@ -12,8 +13,8 @@ const KEEP = 28, KNOWN = 3, DOUBTFUL = 0.6, MOST = 4;                           
 /** Starts the command as GitHub starts a step. Our own settings stay with us, because the token is among them. The memory of promptfoo is switched off:
  *  it would give yesterday's answers. And a failed question is no reason for promptfoo to end the script. */
 function start(command, { home, env = process.env, show = true }) {
-  const windows = process.platform === 'win32', own = Object.fromEntries(Object.entries(env).filter(([k]) => !k.toUpperCase().startsWith('INPUT_'))), out = show ? 'inherit' : 'ignore';
-  const r = spawnSync(windows ? command : `set -eo pipefail\n${command}`, { cwd: home, shell: windows || '/bin/bash', stdio: ['ignore', out, out], env: { ...own, PROMPTFOO_CACHE_ENABLED: 'false', PROMPTFOO_FAILED_TEST_EXIT_CODE: '0' } });
+  const windows = process.platform === 'win32', out = show ? 'inherit' : 'ignore';
+  const r = spawnSync(windows ? command : `set -eo pipefail\n${command}`, { cwd: home, shell: windows || '/bin/bash', stdio: ['ignore', out, out], env: { ...own(env), PROMPTFOO_CACHE_ENABLED: 'false', PROMPTFOO_FAILED_TEST_EXIT_CODE: '0' } });
   if (r.error) throw r.error;
   return r.status ?? r.signal;
 }
@@ -49,7 +50,7 @@ export function second(command, file, times) {
 
 /** Asks the chosen questions again: Map of id -> [asked again, right]. null: that was not possible. The file with the first results stays as it was. */
 export function repeat({ command, other, text, ids, times, log, ...how }) {
-  const own = mkdtempSync(path.join(os.tmpdir(), 'night-')), chosen = path.join(own, 'again.json'), next = other || second(command, chosen, times), out = new Map();
+  const folder = mkdtempSync(path.join(os.tmpdir(), 'night-')), chosen = path.join(folder, 'again.json'), next = other || second(command, chosen, times), out = new Map();
   try {
     if (!next) {
       log('Failed questions are not asked again: the night watch can do that by itself when "command" contains "promptfoo eval". For other tools please set "again-command". Without it, real problems are noticed later.');
@@ -68,7 +69,7 @@ export function repeat({ command, other, text, ids, times, log, ...how }) {
     if (!error.empty) log(`::warning title=${NAME}::Failed questions could not be asked again: ${error.message}`);      // nothing left to ask is no problem
   } finally {
     writeFileSync(path.resolve(how.home, how.results), text);
-    rmSync(own, { recursive: true, force: true });
+    rmSync(folder, { recursive: true, force: true });
   }
   return out.size ? out : null;
 }

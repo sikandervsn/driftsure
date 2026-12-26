@@ -12,6 +12,7 @@ Tells you when your code **really** became slower, **since which commit**, and *
 
 * **No threshold to guess.** Driftsure learns from your history how much each speed test usually moves.
 * **No alarm for a single slow run.** A disturbance passes, a real change stays.
+* **Notices slow creeping.** Ten steps of 2% make 22%. No single one is an alarm, but together they are told.
 * **Names the commit**, and the other candidates when it is not certain.
 * **Your code stays with you.** Our service receives the measured numbers, their units, the name of the processor and ten numbers about how fast the computer was. Never the names of your speed tests, your commits or your code. It does not store the numbers. For your dashboard it keeps the result of each run for 90 days: project, time, how many changed and by how much.
 * **No key to keep.** GitHub itself confirms which repository is asking. Your projects and alarms are on [your page at Driftsure](https://driftsure.pages.dev).
@@ -49,7 +50,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: sikandervsn/driftsure/watch@v1
+        with: { persist-credentials: false }     # the key stays out of reach of your programs
+      - uses: sikandervsn/driftsure/watch@v1.4.0
         with:
           tool: go
           command: go test -run '^$' -bench . -benchtime=50ms ./...
@@ -78,6 +80,10 @@ This is what makes the difference. Set `command`, not only `output-file-path`, a
 
 Build before, in a step of its own, so that the rounds only measure.
 
+### Measuring and writing in two jobs
+
+`contents: write` stores the history, and GitHub cannot limit that right to one branch. If your speed tests use many foreign packages, measure in a job without any rights: `command` with `save-measurement: speed.json`. Hand the file to a second job, which has the rights and uses `measurement: speed.json` instead of `command`. It runs none of your programs. [The complete file](https://driftsure.pages.dev/docs#safe). What you lose: a strange result cannot be measured a second time at once. The exam above was done with one job.
+
 ### Pull requests
 
 Run it with `on: pull_request` too. A pull request is compared with the history of the main branch and never stored. One measurement is a first sign, not a proof; if something stands out, Driftsure measures five more rounds before it says so. For comments add `pull-requests: write` to the permissions. Pull requests from forks are not judged, because GitHub gives them no pass for our service; after merging they are.
@@ -96,6 +102,7 @@ Different on purpose: `alert-threshold` and `fail-threshold` are accepted but no
 | `command` | what has to be run to measure once | |
 | `rounds` | how many times | `5` |
 | `output-file-path` | the file with the results, if the command does not print them or if you measure yourself | |
+| `save-measurement`, `measurement` | the file between two jobs, see above | |
 | `smallest-change` | smaller changes are not reported | `3%` |
 | `name` | name of this group of speed tests; use a different one for every group | `Benchmark` |
 | `github-token` | to push the history and to comment | |
@@ -120,6 +127,7 @@ Public projects: free, 30,000 looks a month. Private repositories: 500 looks a m
 
 ## Limits
 
+* Slow creeping is looked for from the 60th run on, by comparing the newest 20 with the oldest 20 of the last 300 runs. It is told from 8% on. Where it began is not named. New software on GitHub's computers can look the same.
 * It needs 10 runs to begin with, and three slow runs before it raises an alarm. A pull request gives a first sign earlier.
 * If you only pass a file (`output-file-path` without `command`), each speed test was measured once, and the noise of the shared computers stays in it. Driftsure then finds large changes, but misses many small ones and is wrong more often in the first weeks.
 * It compares runs measured in the same way. After a change of `rounds`, or of the measuring program's own settings, the numbers mean something else.

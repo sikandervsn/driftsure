@@ -1,13 +1,13 @@
 // The add-on for GitHub Actions: reads the result of a speed test, keeps the history, and says whether something really became slower.
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { brain as inside } from './brain.js';
 import { measured, talk, tell } from './github.js';
 import { add, open, save } from './history.js';
 import { MARK, comment, first, summary } from './message.js';
-import { own } from './pair.js';
+import { own } from './own.js';
 import { best, read } from './read.js';
 import { settings, sideBySide } from './side.js';
 import { Branch, File } from './store.js';
@@ -53,20 +53,33 @@ export function results(s, home, measure, log) {
   return { benches: read(s.tool, readFileSync(file, 'utf8'), s), computer: { ...measure(), rounds: 1 } };
 }
 
+/** What the other job measured. It comes from a job that ran programs of the project, so nothing in it is believed unseen. */
+function handed(file) {
+  const no = () => { throw new Error(`The file with the measurement cannot be used: ${file}. It has to come from this add-on, with "save-measurement".`); }, text = (x) => typeof x === 'string' && x.length <= 1000, positive = (x) => Number.isFinite(x) && x > 0; let m;
+  try { m = JSON.parse(readFileSync(file, 'utf8')); } catch { no(); }
+  const c = m?.computer, benches = m?.benches; if (!Array.isArray(benches) || !benches.length || !benches.every((b) => text(b?.name) && text(b.unit) && Number.isFinite(b.value) && ['range', 'extra'].every((k) => b[k] === undefined || text(b[k])))) no();
+  if (!text(c?.cpu) || !positive(c.rounds) || !c.marks || typeof c.marks !== 'object' || !Object.entries(c.marks).every(([k, v]) => text(k) && positive(v))) no();
+  return { benches: benches.map(({ name, unit, value, range, extra }) => ({ name, unit, value, ...(range !== undefined && { range }), ...(extra !== undefined && { extra }) })), computer: { cpu: c.cpu, rounds: c.rounds, marks: { ...c.marks }, ...(text(c.image) && { image: c.image }) } };
+}
+
 /** Everything one run does. Returns whether the job has to stop. */
 export async function run({ env = process.env, measure = yardstick, fetch = globalThis.fetch, log = console.log, now = Date.now, brain = inside } = {}) {
   const s = settings(env), home = env.GITHUB_WORKSPACE ?? process.cwd(), event = env.GITHUB_EVENT_PATH && existsSync(env.GITHUB_EVENT_PATH) ? JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8')) : {};
   if (s.old.some((n) => n !== 'summary-always')) log(`"alert-threshold" is not needed: Driftsure learns from the history how much a speed test usually moves. The smallest change that matters is ${+(s.smallest * 100).toFixed(2)}% ("smallest-change").`);
+  const image = [env.ImageOS, env.ImageVersion].filter(Boolean).join(' ');                 // when GitHub changes the software of its computers, that can change the speed too
+  if (s.keep) {                                                                          // only measure: another job, which runs no program of the project, does the rest
+    const { benches, computer } = results(s, home, measure, log); writeFileSync(path.resolve(home, s.keep), JSON.stringify({ benches, computer: { ...computer, ...(image && { image }) } }));
+    log(`${benches.length} speed tests measured and stored in ${s.keep}.`); return false;
+  }
   const api = s.token && talk({ env, token: s.token, fetch }), what = await measured({ env, event, api, ref: s.ref }), options = { smallest: s.smallest };
   const here = `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}`, about = { suite: s.suite, cc: s.cc, runUrl: `${here}/actions/runs/${env.GITHUB_RUN_ID}` }, entry = { commit: what.commit, date: now(), tool: s.tool };
   if (s.same && what.pull) return sideBySide({ s, home, event, what, about, api, env, log });
   const mind = brain({ env, fetch, log });
-  const image = [env.ImageOS, env.ImageVersion].filter(Boolean).join(' ');                 // when GitHub changes the software of its computers, that can change the speed too
-  const take = ({ benches, computer }) => { Object.assign(entry, { benches, computer: { ...computer, ...(image && { image }) } }); about.computer = computer; };
+  const take = ({ benches, computer }) => { Object.assign(entry, { benches, computer: { ...computer, ...(image && !s.measured && { image }) } }); about.computer = computer; };
   const store = s.json ? new File(path.resolve(home, s.json)) : new Branch({ url: s.repository ? (/^\w+:\/\//.test(s.repository) ? s.repository : `https://${s.repository}`) : here, branch: s.branch, file: path.posix.join(s.folder, 'data.js'), token: s.token, push: s.push, home, look: what.pull, fetch: s.fetch });
   let list, text, always;
   try {
-    const history = open(store.load()), result = results(s, home, measure, log);              // first the history: if something is wrong with it, nobody has to wait for the measurement
+    const history = open(store.load()), result = s.measured ? handed(path.resolve(home, s.measured)) : results(s, home, measure, log);              // first the history: if something is wrong with it, nobody has to wait for the measurement
     take(result);
     if (result.more && (await mind.compare(history, s.suite, entry, options))?.some((r) => r.stands)) {
       log('Something looks different. Driftsure measures once more, because a disturbance passes and a real change stays.');
@@ -96,7 +109,7 @@ export async function run({ env = process.env, measure = yardstick, fetch = glob
     if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, 'slower=0\nfaster=0\n');
     return false;
   }
-  const news = what.pull ? list.filter((r) => r.stands) : list.flatMap((r) => r.changes.filter((c) => c.fresh).map((c) => ({ ...r, ratio: c.ratio })));
+  const news = what.pull ? list.filter((r) => r.stands) : list.flatMap((r) => r.changes.filter((c) => c.fresh).map((c) => ({ ...r, ratio: c.ratio })).concat(!r.changes.some((c) => c.fresh) && r.crept?.fresh ? [{ ...r, ratio: r.crept.ratio }] : []));
   const slower = news.filter((r) => r.ratio > 1 === (r.better === 'less')).length, faster = news.length - slower;
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, what.pull ? always : summary(list, about));
   if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `slower=${slower}\nfaster=${faster}\n`);

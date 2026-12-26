@@ -53,16 +53,20 @@ function title(news) {
   return [slower && `${plural(slower, 'speed test')} got slower`, faster && `${plural(faster, 'speed test')} got faster`].filter(Boolean).join(', ');
 }
 
+/** What crept up: many steps, each too small to be told by itself. */
+const crept = (results, wanted) => results.filter((r) => r.crept && wanted(r.crept)).sort((a, b) => Math.abs(Math.log(b.crept.ratio)) - Math.abs(Math.log(a.crept.ratio)));
+const creeping = (list, most) => (list.length ? `**Little by little:** ${list.slice(0, most).map((r) => `${code(r.name)} is ${words(r.crept.ratio, r.unit, r.better)} than at the beginning of its last ${r.runs.length} runs`).join('; ')}${list.length > most ? `; and ${list.length - most} more` : ''}. No single commit stands out. It can also come from new software on GitHub's computers.\n` : '');
+
 const about = ({ suite, computer }, results) => `<sub>${harmless(suite)}: Driftsure looked at ${plural(Math.max(...results.map((r) => r.runs.length)), 'run')}${computer ? `. This run was measured on ${harmless(computer.cpu)}; differences between computers are taken out` : ''}. A single slow run is no alarm, a lasting change is.</sub>`;
 
 const listed = (results, wanted) => results.flatMap((r) => r.changes.filter(wanted).map((c) => [r, c])).sort(([r, c], [q, d]) => isWorse(q, d) - isWorse(r, c) || Math.abs(Math.log(d.ratio)) - Math.abs(Math.log(c.ratio)));
 
 /** The comment, or null when there is no news. `always`: also without news. */
 export function comment(results, info, { always = false } = {}) {
-  const news = listed(results, (c) => c.fresh);
-  if (!news.length) return always ? `<!-- ${MARK} -->\n### No lasting change in speed\n\n${about(info, results)}` : null;
+  const news = listed(results, (c) => c.fresh), slow = crept(results, (c) => c.fresh);
+  if (!news.length && !slow.length) return always ? `<!-- ${MARK} -->\n### No lasting change in speed\n\n${about(info, results)}` : null;
   const more = news.length - MOST, cc = (info.cc ?? '').split(',').map((n) => n.trim()).filter((n) => /^@[\w/-]+$/.test(n));
-  return [`<!-- ${MARK} -->`, `### ${title(news)}`, '', TABLE + news.slice(0, MOST).map(([r, c]) => line(r, c)).join('\n'), '', more > 0 ? `… and ${more} more in the [summary of this run](${info.runUrl}).\n` : '', about(info, results), cc.length ? `\nCC: ${cc.join(' ')}` : ''].join('\n');
+  return [`<!-- ${MARK} -->`, `### ${[title(news), slow.length && `${plural(slow.length, 'speed test')} crept up`].filter(Boolean).join(', ')}`, '', ...(news.length ? [TABLE + news.slice(0, MOST).map(([r, c]) => line(r, c)).join('\n'), ''] : []), creeping(slow, 5), more > 0 ? `… and ${more} more in the [summary of this run](${info.runUrl}).\n` : '', about(info, results), cc.length ? `\nCC: ${cc.join(' ')}` : ''].join('\n');
 }
 
 /** For a pull request: the single new measurement against the history. null when nothing stands out. */
@@ -80,7 +84,7 @@ export function first(results, info, { always = false } = {}) {
 export function summary(results, info) {
   const news = listed(results, (c) => c.fresh), earlier = listed(results, (c) => !c.fresh), waiting = results.filter((r) => r.waiting);
   const table = (list) => TABLE + list.slice(0, 200).map(([r, c]) => line(r, c)).join('\n');
-  return [`## ${harmless(info.suite)}: ${news.length ? title(news) : 'No news'}`, '', news.length ? table(news) + '\n' : '', earlier.length ? `<details><summary>${plural(earlier.length, 'earlier change')}</summary>\n\n${table(earlier)}\n\n</details>\n` : '',
+  return [`## ${harmless(info.suite)}: ${news.length ? title(news) : 'No news'}`, '', news.length ? table(news) + '\n' : '', creeping(crept(results, () => true), 30), earlier.length ? `<details><summary>${plural(earlier.length, 'earlier change')}</summary>\n\n${table(earlier)}\n\n</details>\n` : '',
     '| Speed test | Now | Usual noise | Last runs |', '|---|---|---|---|', ...results.slice(0, 500).map((r) => `| ${code(r.name)} | ${r.waiting ? show(r.values.at(-1), r.unit) : show(r.level, r.unit)} | ${r.waiting ? `Driftsure is learning: ${r.runs.length} of ${r.runs.length + r.waiting} runs` : `± ${(r.usual * 100).toFixed(1)}%`}${r.maybe ? `<br>maybe ${words(r.maybe.ratio, r.unit, r.better)} since ${commit(r.runs[r.maybe.place].entry)}: too early to be sure, Driftsure keeps an eye on it` : ''} | ${curve(r.values)} |`), '', about(info, results), ''].join('\n');
 }
 /** A pull request against the version before it, measured in turns. `all`: also the speed tests without a difference. */
@@ -91,6 +95,7 @@ export function turns(list, info, { all = false } = {}) {
   const wanted = [...slower.sort((a, b) => far(b) - far(a)), ...faster.sort((a, b) => far(b) - far(a)), ...(all ? [...noisy, ...of('same')] : [])], shown = wanted.slice(0, all ? 500 : MOST);
   return [`<!-- ${MARK} -->`, `### ${[is(slower, 'slower'), is(faster, 'faster')].filter(Boolean).join(', ') || 'No difference in speed found'}`, '', ...(shown.length ? ['| Verdict | Speed test | Before → this pull request | The change lies |', '|---|---|---|---|', ...shown.map(row), ''] : []),
     wanted.length > shown.length ? `… and ${wanted.length - shown.length} more\n` : '', noisy.length && !all ? `${plural(noisy.length, 'speed test')} moved too much to say anything.\n` : '', info.fresh?.length ? `New here, so not compared: ${info.fresh.slice(0, 10).map(code).join(', ')}\n` : '',
+    info.touched?.length ? `⚠️ **This pull request changes the speed tests themselves**, so a difference can come from there: ${info.touched.slice(0, 10).map(code).join(', ')}${info.touched.length > 10 ? ` and ${info.touched.length - 10} more` : ''}\n` : '', info.gone?.length ? `⚠️ No longer there, so not compared: ${info.gone.slice(0, 10).map(code).join(', ')}${info.gone.length > 10 ? ` and ${info.gone.length - 10} more` : ''}\n` : '',
     `<sub>${harmless(info.suite)}: measured against \`${info.sha.slice(0, 7)}\` on the same computer, in turns, ${info.pairs} times each. Every difference was measured a second time before it was reported.</sub>\n`].join('\n');
 }
 export { MARK };

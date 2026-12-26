@@ -44,6 +44,8 @@ outputs:
     description: 'How many speed tests are slower'
   faster:
     description: 'How many speed tests are faster'
+  tests-changed:
+    description: 'How many files with speed tests, or speed tests, the pull request changed or took out'
 
 
 runs:

@@ -41,6 +41,11 @@ export function row(data, suite, name, most = 300) {
 export function remember(data, suite, name) {
   const all = () => [data.scarp?.[suite]?.[name] ?? []].flat().filter((note) => Array.isArray(note) && note.length === 2);        // notes in an older or damaged form are skipped
   return {
+    /** Something creeps up by `size`: is that news? It is told again only when it has grown by as much as is needed for the first time, or when the run where it was told is long gone. */
+    creeps: (runs, size) => {
+      const old = data.crept?.[suite]?.[name]; if (Array.isArray(old) && size < old[1] + Math.log(1.08) && runs.some((r) => r.entry.date === old[0])) return false;
+      ((data.crept ??= {})[suite] ??= {})[name] = [runs.at(-1).entry.date, +size.toFixed(4)]; return true;
+    },
     told: (runs) => all().map(([date, size]) => ({ place: runs.findIndex((r) => r.entry.date === date), size })).filter((c) => c.place >= 0),
     tell: (runs, news) => {
       const here = new Set(data.entries[suite].map((e) => e.date)), kept = all().filter(([date]) => here.has(date));           // also what belongs to runs that were measured in another way

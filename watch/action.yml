@@ -23,6 +23,10 @@ inputs:
     default: '10'
   output-file-path:
     description: 'The file with the results. With "command": only needed if the command writes a file instead of printing the results'
+  save-measurement:
+    description: 'Only measure, and write the result to this file. This job then needs no permission and no token. A second job reads the file with "measurement"'
+  measurement:
+    description: 'The file from "save-measurement". This job then runs no program of your project'
   smallest-change:
     description: 'Smaller changes are not reported'
     default: '3%'
@@ -83,6 +87,8 @@ outputs:
     description: 'How many speed tests became slower, counting only news'
   faster:
     description: 'How many speed tests became faster, counting only news'
+  tests-changed:
+    description: 'With "same-computer": how many files or speed tests the pull request changed or took out'
 
 runs:
   using: 'node24'

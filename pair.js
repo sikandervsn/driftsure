@@ -2,6 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { own, pass } from './own.js';
 import { better, read } from './read.js';
 
 const WRONG = 0.002, AGAIN = 0.01, LOUD = Math.log(1.2);                                // chance of any false alarm in one pull request; chance in the second look; more doubt than this is "too noisy"
@@ -30,20 +31,17 @@ export function verdicts(tests, { smallest, sure = WRONG / Math.max(1, tests.len
 }
 const middle = (v) => { const s = [...v].sort((a, b) => a - b); return (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2; };
 
-const git = (home, ...args) => { const r = spawnSync('git', args, { cwd: home, encoding: 'utf8' }); if (r.status !== 0) throw new Error(`git ${args[0]}: ${(r.stderr ?? '').trim() || r.error?.message}`); return r.stdout.trim(); };
+const git = (home, args, env = {}) => { const r = spawnSync('git', args, { cwd: home, encoding: 'utf8', maxBuffer: 2 ** 28, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...env } }); if (r.status !== 0) throw new Error(`git ${args[0]}: ${(r.stderr ?? '').trim() || r.error?.message}`); return r.stdout.trim(); };
 
 /** The version before the pull request in a second folder, whose name is as long as the first one: in some languages the length of the path changes the speed. */
-function second(home, base) {
-  const parents = [...git(home, 'cat-file', '-p', 'HEAD').split('\n\n')[0].matchAll(/^parent (\w+)$/gm)].map((m) => m[1]), sha = parents.length === 2 ? parents[0] : base;   // actions/checkout leaves a merge of both; its first parent is the version without the pull request
+function second(home, base, token) {
+  const parents = [...git(home, ['cat-file', '-p', 'HEAD']).split('\n\n')[0].matchAll(/^parent (\w+)$/gm)].map((m) => m[1]), sha = parents.length === 2 ? parents[0] : base;   // actions/checkout leaves a merge of both; its first parent is the version without the pull request
   if (!sha) throw new Error('it is not known');
-  if (spawnSync('git', ['cat-file', '-e', `${sha}^{commit}`], { cwd: home }).status !== 0) git(home, 'fetch', '-q', '--depth=1', 'origin', sha);
+  if (spawnSync('git', ['cat-file', '-e', `${sha}^{commit}`], { cwd: home }).status !== 0) git(home, ['fetch', '-q', '--depth=1', 'origin', sha], pass(process.env.GITHUB_SERVER_URL || 'https://github.com', token));
   const name = path.basename(home), dir = path.join(path.dirname(home), name.slice(0, -1) + (name.endsWith('_') ? '-' : '_'));
-  git(home, 'worktree', 'add', '-q', '--force', '--detach', dir, sha);
-  return { sha, dir, close: () => { try { git(home, 'worktree', 'remove', '--force', dir); } catch { /* the computer is thrown away anyway */ } } };
+  git(home, ['worktree', 'add', '-q', '--force', '--detach', dir, sha]);
+  return { sha, dir, close: () => { try { git(home, ['worktree', 'remove', '--force', dir]); } catch { /* the computer is thrown away anyway */ } } };
 }
-
-/** The surroundings for programs of the project: without our settings, because the key for GitHub is among them. */
-export const own = (env = process.env) => Object.fromEntries(Object.entries(env).filter(([k]) => !k.toUpperCase().startsWith('INPUT_')));
 
 export function step(command, cwd) {
   const windows = process.platform === 'win32', r = spawnSync(windows ? command : `set -eo pipefail\n${command}`, { cwd, env: own(), shell: windows || '/bin/bash', encoding: 'utf8', maxBuffer: 2 ** 30, stdio: ['ignore', 'pipe', 'inherit'] });
@@ -52,11 +50,23 @@ export function step(command, cwd) {
   return r.stdout;
 }
 
-/** Builds and measures both. { list: verdicts, sha, fresh: names that exist only now } or { why } when the version before cannot be measured. */
+const NAMED = /(^|[/._-])(bench(es|mark|marks|marking)?|perf)([/._-]|$)|Bench(mark|marks)?\.\w+$/, WRITTEN = /^[+-].*(\bfunc Benchmark|\bcriterion_(group|main)!|#\[(divan::)?bench|\bbench_function\(|\bdef test_\w*\(.*\bbenchmark\b|@Benchmark\b|\[Benchmark|\bBENCHMARK(_\w+)?\s*\()/m;
+const SETTING = /^[+-]\s*(tool|command|build|pairs|smallest-change|output-file-path)\s*:/m;
+/** Which of the changed files, [name, lines that changed], are speed tests or the settings of this check. By name, by the command, and by what was written: a hint for people, no proof. */
+export const tests = (changed, { command }) => changed.filter(([f, text]) => (f.startsWith('.github/workflows/') ? SETTING.test(text) : NAMED.test(f) || WRITTEN.test(text) || command.split(/[\s'"=;|&()]+/).some((w) => w.replace(/^\.\//, '') === f))).map(([f]) => f);
+/** What the pull request changed in the speed tests themselves. Not knowing it is no reason to stop. */
+function touched(home, sha, s) {
+  try {
+    const parts = git(home, ['-c', 'core.quotePath=false', 'diff', '--no-color', '--no-ext-diff', '--no-renames', '-U0', sha, 'HEAD']).split(/^diff --git /m).slice(1);
+    return tests(parts.map((p) => [p.slice(0, p.indexOf('\n')).match(/ b\/(.*)$/)?.[1] ?? '', p]), s);
+  } catch { return []; }
+}
+
+/** Builds and measures both. { list: verdicts, sha, fresh: names that exist only now, gone: names that existed only before, touched: changed files with speed tests } or { why } when the version before cannot be measured. */
 export function pair(s, home, base, log) {
   let old;
   try {
-    try { old = second(home, base); if (s.build) step(s.build, old.dir); } catch (error) { return { why: error.message }; }
+    try { old = second(home, base, s.token); if (s.build) step(s.build, old.dir); } catch (error) { return { why: error.message }; }
     if (s.build) step(s.build, home);
     const once = (dir) => { const out = step(s.command, dir); return read(s.tool, s.file ? readFileSync(path.resolve(dir, s.file), 'utf8') : out, s); };
     const turn = (n) => {
@@ -72,7 +82,7 @@ export function pair(s, home, base, log) {
       const again = new Map(verdicts(turn(s.pairs), { ...s, sure: AGAIN }).map((r) => [r.name, r]));
       list = list.map((r) => (['slower', 'faster'].includes(r.state) && again.get(r.name)?.state !== r.state ? { ...r, state: 'noisy' } : r));
     }
-    return { list, sha: old.sha, fresh: all.filter((t) => !t.old.length).map((t) => t.name) };
+    return { list, sha: old.sha, fresh: all.filter((t) => !t.old.length).map((t) => t.name), gone: all.filter((t) => !t.now.length).map((t) => t.name), touched: touched(home, old.sha, s) };
   } finally {
     old?.close();
   }

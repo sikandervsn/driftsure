@@ -6,7 +6,7 @@ branding:
 
 inputs:
   command:
-    description: 'Your own test, for example: npx promptfoo@latest eval -o results.json. Leave it out if the test runs in a step before'
+    description: 'Your own test, for example: npx promptfoo@0.128.0 eval -o results.json. Leave it out if the test runs in a step before'
   results:
     description: 'The file the test writes its results to. promptfoo (JSON), JUnit XML (pytest, DeepEval), CSV and JSON lines are recognised'
     required: true

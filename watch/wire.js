@@ -10,9 +10,10 @@ export function pack(data, suite, options, { pull } = {}) {
   for (let i = 0; i < all.length; i += TESTS) {
     const names = all.slice(i, i + TESTS), short = new Map(names.map((n, k) => [n, 't' + k]));
     const entries = runs.map(({ tool, computer, benches }) => ({ tool, benches: benches.filter((b) => short.has(b.name)).map((b) => ({ name: short.get(b.name), unit: b.unit, value: b.value })), ...(computer?.marks && { computer: { cpu: computer.cpu, ...(computer.rounds !== undefined && { rounds: computer.rounds }), marks: computer.marks } }) }));
-    const told = {};
+    const told = {}, crept = {};
+    if (!pull) for (const n of names) { const note = data.crept?.[suite]?.[n]; if (Array.isArray(note) && at.has(note[0])) crept[short.get(n)] = [at.get(note[0]), note[1]]; }
     if (!pull) for (const n of names) { const notes = [data.scarp?.[suite]?.[n] ?? []].flat().filter((x) => Array.isArray(x) && x.length === 2 && at.has(x[0])).map(([date, size]) => [at.get(date), size]); if (notes.length) told[short.get(n)] = notes; }
-    out.push({ names, body: { entries, told, options, ...(pull && { pull: true }) } });
+    out.push({ names, body: { entries, told, options, ...(pull ? { pull: true } : { crept }) } });
   }
   return out;
 }
@@ -21,8 +22,9 @@ export function pack(data, suite, options, { pull } = {}) {
 export function unpack(data, suite, questions, answers, { pull } = {}) {
   const runs = kept(data, suite, pull), notes = {}, results = [];
   questions.forEach(({ names }, q) => {
-    const { results: list, told = {} } = answers[q], name = (short) => names[+short.slice(1)];
+    const { results: list, told = {}, crept = {} } = answers[q], name = (short) => names[+short.slice(1)];
     for (const [short, l] of Object.entries(told)) notes[name(short)] = l.map(([i, size]) => [runs[i].date, size]);
+    if (!pull) for (const [short, [i, size]] of Object.entries(crept)) ((data.crept ??= {})[suite] ??= {})[name(short)] = [runs[i].date, size];
     for (const r of list) {
       const mine = name(r.name), value = (e, i) => ({ entry: e, value: i });
       const real = (c) => ({ ...c, ratio: c.ratio ?? Infinity });

@@ -32,9 +32,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: sikandervsn/driftsure/night@v1
+        with: { persist-credentials: false }     # the key stays out of reach of your programs
+      - uses: sikandervsn/driftsure/night@v1.4.0
         with:
-          command: npx promptfoo@latest eval -o results.json
+          command: npx promptfoo@0.128.0 eval -o results.json
           results: results.json
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
