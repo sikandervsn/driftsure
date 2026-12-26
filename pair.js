@@ -51,7 +51,7 @@ export function step(command, cwd) {
 }
 
 const NAMED = /(^|[/._-])(bench(es|mark|marks|marking)?|perf)([/._-]|$)|Bench(mark|marks)?\.\w+$/, WRITTEN = /^[+-].*(\bfunc Benchmark|\bcriterion_(group|main)!|#\[(divan::)?bench|\bbench_function\(|\bdef test_\w*\(.*\bbenchmark\b|@Benchmark\b|\[Benchmark|\bBENCHMARK(_\w+)?\s*\()/m;
-const SETTING = /^[+-]\s*(tool|command|build|pairs|smallest-change|output-file-path)\s*:/m;
+const SETTING = /^[+-](\s*|.*[{,]\s*)(tool|command|build|pairs|smallest-change|output-file-path)\s*:/m;
 /** Which of the changed files, [name, lines that changed], are speed tests or the settings of this check. By name, by the command, and by what was written: a hint for people, no proof. */
 export const tests = (changed, { command }) => changed.filter(([f, text]) => (f.startsWith('.github/workflows/') ? SETTING.test(text) : NAMED.test(f) || WRITTEN.test(text) || command.split(/[\s'"=;|&()]+/).some((w) => w.replace(/^\.\//, '') === f))).map(([f]) => f);
 /** What the pull request changed in the speed tests themselves. Not knowing it is no reason to stop. */
