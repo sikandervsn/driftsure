@@ -1,4 +1,4 @@
-# SCARP night watch
+# Driftsure night watch
 
 Runs your AI test every night and tells you one thing: **are the answers really worse, since which night, and at which questions?** When it was only chance, it stays quiet.
 
@@ -32,7 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: sikandervsn/scarp/night@v1
+      - uses: sikandervsn/driftsure/night@v1
         with:
           command: npx promptfoo@latest eval -o results.json
           results: results.json
@@ -51,7 +51,7 @@ It reads the results of promptfoo, pytest and DeepEval (JUnit XML), CSV and JSON
 | 5 points below average | 56 | 26% * |
 | Control chart | 9 | 12% * |
 
-100 questions, a real AI, 64,680 usual nights put together from its real answers. * With the best possible limit for as few false alarms as the night watch. We have not compared ourselves with paid services, and nobody outside has used it yet: tell us [what goes wrong](https://github.com/sikandervsn/scarp/issues).
+100 questions, a real AI, 64,680 usual nights put together from its real answers. * With the best possible limit for as few false alarms as the night watch. We have not compared ourselves with paid services, and nobody outside has used it yet: tell us [what goes wrong](https://github.com/sikandervsn/driftsure/issues).
 
 **Ask 100 questions, better 300.** With 30 you notice only big damage. Failed questions are asked three more times, so about 11 to 13% more answers have to be paid.
 
@@ -75,4 +75,4 @@ One look for every five questions in a night: 100 questions every night are abou
 
 ## Licence
 
-[MIT](https://github.com/sikandervsn/scarp/blob/main/LICENSE) for this add-on. The program that judges runs on our server and is not part of it.
+[MIT](https://github.com/sikandervsn/driftsure/blob/main/LICENSE) for this add-on. The program that judges runs on our server and is not part of it.

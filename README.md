@@ -1,4 +1,4 @@
-# SCARP: is this pull request slower?
+# Driftsure: is this pull request slower?
 
 GitHub's shared computers differ so much that the same code can take twice as long from one run to the next. So this add-on does not compare with old numbers. It builds the version **before** your pull request too, and measures both **in turns on the same computer**.
 
@@ -13,8 +13,6 @@ GitHub's shared computers differ so much that the same code can take twice as lo
 * **Looks twice.** What stands out is measured again, and only what shows up both times is reported.
 * **Fair to both.** The order changes every time, and both folders have paths of equal length.
 
-> **Also here: the [night watch for AI](night/README.md).** Asks your AI your own questions every night and tells you when the answers really got worse. Unlike this check it uses our server, which receives only counts. Free for public projects. Website: [scarp.sikandervsn.workers.dev](https://scarp.sikandervsn.workers.dev)
-
 ## Start
 
 ```yaml
@@ -28,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: sikandervsn/scarp@v1
+      - uses: sikandervsn/driftsure@v1
         with:
           tool: pytest
           build: python -m venv .venv && .venv/bin/pip install -q -e . pytest-benchmark

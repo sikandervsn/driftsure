@@ -53,7 +53,7 @@ function title(news) {
   return [slower && `${plural(slower, 'speed test')} got slower`, faster && `${plural(faster, 'speed test')} got faster`].filter(Boolean).join(', ');
 }
 
-const about = ({ suite, computer }, results) => `<sub>${harmless(suite)}: SCARP looked at ${plural(Math.max(...results.map((r) => r.runs.length)), 'run')}${computer ? `. This run was measured on ${harmless(computer.cpu)}; differences between computers are taken out` : ''}. A single slow run is no alarm, a lasting change is.</sub>`;
+const about = ({ suite, computer }, results) => `<sub>${harmless(suite)}: Driftsure looked at ${plural(Math.max(...results.map((r) => r.runs.length)), 'run')}${computer ? `. This run was measured on ${harmless(computer.cpu)}; differences between computers are taken out` : ''}. A single slow run is no alarm, a lasting change is.</sub>`;
 
 const listed = (results, wanted) => results.flatMap((r) => r.changes.filter(wanted).map((c) => [r, c])).sort(([r, c], [q, d]) => isWorse(q, d) - isWorse(r, c) || Math.abs(Math.log(d.ratio)) - Math.abs(Math.log(c.ratio)));
 
@@ -72,8 +72,8 @@ export function first(results, info, { always = false } = {}) {
   const slower = out.filter((r) => isWorse(r, r)).length, faster = out.length - slower, title = [slower && `${plural(slower, 'speed test')} look${slower === 1 ? 's' : ''} slower`, faster && `${plural(faster, 'speed test')} look${faster === 1 ? 's' : ''} faster`].filter(Boolean).join(', ');
   const table = out.slice(0, MOST).map((r) => `| ${isWorse(r, r) ? '🔴' : '🟢'} **${words(r.ratio, r.unit, r.better)}** | ${code(r.name)}<br>${curve(r.values)} | ${show(r.level, r.unit)} → ${show(r.values.at(-1), r.unit)} | ± ${(r.usual * 100).toFixed(1)}% |`);
   return [`<!-- ${MARK} -->`, `### ${title || 'No clear difference in speed'}`, '', ...(out.length ? ['| Change | Speed test | Until now → this pull request | Usual noise |', '|---|---|---|---|', ...table, ''] : []),
-    waiting ? `SCARP still learns how much ${waiting === 1 ? 'some tests usually move: 1 more run is' : `some tests usually move: ${waiting} more runs are`} needed on the main branch.\n` : '',
-    'This is a single measurement: a first sign, no proof. After merging, SCARP watches whether it lasts.\n', about(info, results)].join('\n');
+    waiting ? `Driftsure still learns how much ${waiting === 1 ? 'some tests usually move: 1 more run is' : `some tests usually move: ${waiting} more runs are`} needed on the main branch.\n` : '',
+    'This is a single measurement: a first sign, no proof. After merging, Driftsure watches whether it lasts.\n', about(info, results)].join('\n');
 }
 
 /** The summary of the run: news, earlier changes, and all speed tests as they are now. */
@@ -81,7 +81,7 @@ export function summary(results, info) {
   const news = listed(results, (c) => c.fresh), earlier = listed(results, (c) => !c.fresh), waiting = results.filter((r) => r.waiting);
   const table = (list) => TABLE + list.slice(0, 200).map(([r, c]) => line(r, c)).join('\n');
   return [`## ${harmless(info.suite)}: ${news.length ? title(news) : 'No news'}`, '', news.length ? table(news) + '\n' : '', earlier.length ? `<details><summary>${plural(earlier.length, 'earlier change')}</summary>\n\n${table(earlier)}\n\n</details>\n` : '',
-    '| Speed test | Now | Usual noise | Last runs |', '|---|---|---|---|', ...results.slice(0, 500).map((r) => `| ${code(r.name)} | ${r.waiting ? show(r.values.at(-1), r.unit) : show(r.level, r.unit)} | ${r.waiting ? `SCARP is learning: ${r.runs.length} of ${r.runs.length + r.waiting} runs` : `± ${(r.usual * 100).toFixed(1)}%`}${r.maybe ? `<br>maybe ${words(r.maybe.ratio, r.unit, r.better)} since ${commit(r.runs[r.maybe.place].entry)}: too early to be sure, SCARP keeps an eye on it` : ''} | ${curve(r.values)} |`), '', about(info, results), ''].join('\n');
+    '| Speed test | Now | Usual noise | Last runs |', '|---|---|---|---|', ...results.slice(0, 500).map((r) => `| ${code(r.name)} | ${r.waiting ? show(r.values.at(-1), r.unit) : show(r.level, r.unit)} | ${r.waiting ? `Driftsure is learning: ${r.runs.length} of ${r.runs.length + r.waiting} runs` : `± ${(r.usual * 100).toFixed(1)}%`}${r.maybe ? `<br>maybe ${words(r.maybe.ratio, r.unit, r.better)} since ${commit(r.runs[r.maybe.place].entry)}: too early to be sure, Driftsure keeps an eye on it` : ''} | ${curve(r.values)} |`), '', about(info, results), ''].join('\n');
 }
 /** A pull request against the version before it, measured in turns. `all`: also the speed tests without a difference. */
 export function turns(list, info, { all = false } = {}) {

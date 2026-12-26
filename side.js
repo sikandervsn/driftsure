@@ -28,14 +28,14 @@ export async function sideBySide({ s, home, event, what, about, api, env, log })
   if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `slower=${slower}\nfaster=${faster}\n`);
   if (!list) {
     if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `## ${s.suite}: not compared\n\nThe version before this pull request could not be measured: ${why}\n`);
-    log(`::warning title=SCARP::The version before this pull request could not be measured: ${why}`);
+    log(`::warning title=Driftsure::The version before this pull request could not be measured: ${why}`);
     return false;
   }
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, turns(list, info, { all: true }));
   log(`${list.length} speed tests against the version before, on the same computer: ${slower} slower, ${faster} faster.`);
-  if (slower) log(`::warning title=SCARP::${slower} speed test${slower === 1 ? ' is' : 's are'} slower than before this pull request. See the summary of this run.`);
+  if (slower) log(`::warning title=Driftsure::${slower} speed test${slower === 1 ? ' is' : 's are'} slower than before this pull request. See the summary of this run.`);
   if (s.commentAlways || (s.commentAlert && slower)) {
-    try { await tell(api, what, turns(list, info), `<!-- ${MARK} -->`); } catch (error) { log(`::warning title=SCARP::No comment on the pull request: ${error.message} For pull requests from forks GitHub never allows it. The report is in the summary of this run.`); }
+    try { await tell(api, what, turns(list, info), `<!-- ${MARK} -->`); } catch (error) { log(`::warning title=Driftsure::No comment on the pull request: ${error.message} For pull requests from forks GitHub never allows it. The report is in the summary of this run.`); }
   }
   return s.fail && slower > 0;
 }

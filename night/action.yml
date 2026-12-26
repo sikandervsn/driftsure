@@ -1,4 +1,4 @@
-name: 'SCARP night watch'
+name: 'Driftsure night watch'
 description: 'Runs your AI test every night and tells you when the answers are really worse: since when, and at which questions. Quiet when it was only chance.'
 branding:
   icon: 'moon'
