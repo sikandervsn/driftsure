@@ -42,8 +42,11 @@ function second(home, base) {
   return { sha, dir, close: () => { try { git(home, 'worktree', 'remove', '--force', dir); } catch { /* the computer is thrown away anyway */ } } };
 }
 
-function sh(command, cwd) {
-  const windows = process.platform === 'win32', r = spawnSync(windows ? command : `set -eo pipefail\n${command}`, { cwd, shell: windows || '/bin/bash', encoding: 'utf8', maxBuffer: 2 ** 30, stdio: ['ignore', 'pipe', 'inherit'] });
+/** The surroundings for programs of the project: without our settings, because the key for GitHub is among them. */
+export const own = (env = process.env) => Object.fromEntries(Object.entries(env).filter(([k]) => !k.toUpperCase().startsWith('INPUT_')));
+
+export function step(command, cwd) {
+  const windows = process.platform === 'win32', r = spawnSync(windows ? command : `set -eo pipefail\n${command}`, { cwd, env: own(), shell: windows || '/bin/bash', encoding: 'utf8', maxBuffer: 2 ** 30, stdio: ['ignore', 'pipe', 'inherit'] });
   if (r.error) throw r.error;
   if (r.status !== 0) throw new Error(`The command ended with ${r.status ?? r.signal}: ${command}`);
   return r.stdout;
@@ -53,9 +56,9 @@ function sh(command, cwd) {
 export function pair(s, home, base, log) {
   let old;
   try {
-    try { old = second(home, base); if (s.build) sh(s.build, old.dir); } catch (error) { return { why: error.message }; }
-    if (s.build) sh(s.build, home);
-    const once = (dir) => { const out = sh(s.command, dir); return read(s.tool, s.file ? readFileSync(path.resolve(dir, s.file), 'utf8') : out, s); };
+    try { old = second(home, base); if (s.build) step(s.build, old.dir); } catch (error) { return { why: error.message }; }
+    if (s.build) step(s.build, home);
+    const once = (dir) => { const out = step(s.command, dir); return read(s.tool, s.file ? readFileSync(path.resolve(dir, s.file), 'utf8') : out, s); };
     const turn = (n) => {
       const seen = new Map(), note = (which, benches) => { for (const b of benches) { if (!seen.has(b.name)) seen.set(b.name, { name: b.name, unit: b.unit, better: better(s.tool, b.unit), old: [], now: [] }); seen.get(b.name)[which].push(b.value); } };
       for (let i = 0; i < n; i++) { for (const which of i % 2 ? ['now', 'old'] : ['old', 'now']) note(which, once(which === 'old' ? old.dir : home)); log(`Pair ${i + 1} of ${n}`); }

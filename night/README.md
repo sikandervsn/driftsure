@@ -13,7 +13,7 @@ Runs your AI test every night and tells you one thing: **are the answers really 
 * **Red only in the night in which something became worse**, not on every wrong answer.
 * **Cost, length and time** of the answers are watched as well.
 * **Your questions stay with you.** Our service receives only counts: how often each question was right in each night, when that was, and what the nights cost. Never a question, an answer, a topic, the name of your model or your code. It does not store them. For your dashboard it keeps the result of each night for 90 days.
-* **No account and no key.** GitHub itself confirms which repository is asking.
+* **No key to keep.** GitHub itself confirms which repository is asking.
 * **It never blocks you.** If our service cannot be reached, the night is stored and the next one catches up.
 
 ## Start

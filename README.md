@@ -8,7 +8,7 @@ GitHub's shared computers differ so much that the same code can take twice as lo
 > |---|---|---|---|
 > | 🔴 **17% slower** | `parse` | 101 us/op → 118 us/op | between +10.7% and +22.8% |
 
-* **No server, no account, no history.** Everything happens in your job, also for pull requests from forks.
+* **Runs entirely in your own job.** It needs no server and no history, and it works also for pull requests from forks.
 * **Four honest answers:** slower, faster, no difference, or *too noisy to say*.
 * **Looks twice.** What stands out is measured again, and only what shows up both times is reported.
 * **Fair to both.** The order changes every time, and both folders have paths of equal length.
@@ -59,6 +59,13 @@ So it rarely cries wolf, but it does not see everything: with very jumpy speed t
 * If the version before cannot be built or measured, it says so and the job goes on.
 * The new and the old version each run their own speed tests. If a pull request changes the speed test itself, the comparison means little.
 
+## The other add-ons
+
+* [Speed watch](watch): follows your speed tests over weeks and names the commit that made them slower.
+* [Night watch](night): asks your AI your own questions every night and says when the answers became worse.
+
+Both ask the Driftsure service for the judgement, and [driftsure.pages.dev](https://driftsure.pages.dev) writes the file for you.
+
 ## Licence
 
-[MIT](LICENSE). The names of the settings and of the results follow [github-action-benchmark](https://github.com/benchmark-action/github-action-benchmark) (MIT); the program itself is written anew and contains none of its code.
+[MIT](LICENSE) for this add-on and the night watch. The speed watch has [its own licence](watch/LICENSE). The names of the settings and of the results follow [github-action-benchmark](https://github.com/benchmark-action/github-action-benchmark) (MIT); the program itself is written anew and contains none of its code.

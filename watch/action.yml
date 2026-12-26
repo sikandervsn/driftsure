@@ -1,0 +1,89 @@
+name: 'Driftsure speed watch'
+description: 'Tells you when your code really became slower, since which commit, and how sure that is. Works on shared runners.'
+branding:
+  icon: 'activity'
+  color: 'orange'
+
+inputs:
+  tool:
+    description: 'The program that measures: cargo, go, benchmarkjs, pytest, googlecpp, catch2, julia, jmh, benchmarkdotnet, customSmallerIsBetter or customBiggerIsBetter'
+    required: true
+  command:
+    description: 'What has to be run to measure once. Driftsure runs it several times, takes the best round and measures the computer in between. This is by far the most exact way. Without it, Driftsure reads "output-file-path"'
+  rounds:
+    description: 'How many times "command" is run. Better five short rounds than one long one'
+    default: '5'
+  same-computer:
+    description: 'For pull requests: build the version before as well and measure both in turns on this computer, instead of comparing with the history. Needs "command"'
+    default: 'false'
+  build:
+    description: 'With "same-computer": what has to be run once in each of the two folders before measuring, for example npm ci && npm run build'
+  pairs:
+    description: 'With "same-computer": how many times each version is measured. Twice as many when something looks different'
+    default: '10'
+  output-file-path:
+    description: 'The file with the results. With "command": only needed if the command writes a file instead of printing the results'
+  smallest-change:
+    description: 'Smaller changes are not reported'
+    default: '3%'
+  name:
+    description: 'Name of this group of speed tests'
+    default: 'Benchmark'
+  github-token:
+    description: 'Needed to push the history and to write comments, usually secrets.GITHUB_TOKEN'
+  auto-push:
+    description: 'Push the history to its branch right away'
+    default: 'false'
+  gh-pages-branch:
+    description: 'The branch with the history'
+    default: 'gh-pages'
+  benchmark-data-dir-path:
+    description: 'The folder of the history in that branch'
+    default: 'dev/bench'
+  gh-repository:
+    description: 'Another repository for the history, for example github.com/me/speed'
+  skip-fetch-gh-pages:
+    description: 'Do not fetch the branch with the history first'
+    default: 'false'
+  external-data-json-path:
+    description: 'Keep the history in this JSON file instead of a branch'
+  save-data-file:
+    description: 'false: only look, do not write the JSON file'
+    default: 'true'
+  max-items-in-chart:
+    description: 'Keep only this many runs in the history. Driftsure itself looks at the last 300'
+  comment-on-alert:
+    description: 'Write a comment when something became slower'
+    default: 'false'
+  comment-always:
+    description: 'Write a comment after every run'
+    default: 'false'
+  alert-comment-cc-users:
+    description: 'Who is mentioned in that comment, for example @ann,@bob'
+  fail-on-alert:
+    description: 'Let the job fail when something became slower'
+    default: 'false'
+  ref:
+    description: 'The commit that was measured, if it is not the one that started the workflow'
+  go-force-package-suffix:
+    description: 'Go: always add the package to the name'
+    default: 'false'
+  alert-threshold:
+    description: 'Not needed any more: Driftsure learns how much each speed test usually moves. Accepted so that old workflows keep working'
+  fail-threshold:
+    description: 'Not needed any more, see alert-threshold'
+  summary-always:
+    description: 'Not needed any more: there is always a summary'
+
+  service:
+    description: 'Another address of the service that judges, for tests'
+
+outputs:
+  slower:
+    description: 'How many speed tests became slower, counting only news'
+  faster:
+    description: 'How many speed tests became faster, counting only news'
+
+runs:
+  using: 'node24'
+  main: 'main.js'

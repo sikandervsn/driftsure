@@ -1,5 +1,5 @@
 name: 'Driftsure: is this pull request slower?'
-description: 'Builds the version before the pull request too, and measures both in turns on the same computer. No server, no account, no history.'
+description: 'Builds the version before the pull request too, and measures both in turns on the same computer. Runs entirely in your own job.'
 branding:
   icon: 'activity'
   color: 'orange'
